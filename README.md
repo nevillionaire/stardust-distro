@@ -59,6 +59,37 @@ Your platform is live! 🚀
 
 -----
 
+## 🔐 First-run setup
+
+Account creation is gated by an invite code, and every new account is created
+with the `manager` role: it can work the catalog and the delivery queue but can
+never perform admin-only actions. Two steps make a fresh install usable:
+
+1. **Publish the security rules and functions.** `firebase deploy` ships
+   `firestore.rules`, which no longer exposes invite codes to the browser.
+2. **Create the first invite code.** In the Firebase console open Firestore and
+   create `inviteCodes/<CODE>`, where the document ID is the code itself
+   (uppercase, for example `STARDUST2025`). Register with that code. A code may
+   also set `disabled: true`, `expiresAt` (a timestamp) and `maxUses`/
+   `useCount`; validation happens server-side in the `validateInviteCode`
+   function.
+
+**Granting the first admin.** Sign up first, then set the bootstrap secret and
+call the one-time bootstrap function while signed in as that account:
+
+```bash
+firebase functions:secrets:set ADMIN_SETUP_TOKEN   # 24+ characters
+```
+
+`setupAdmin` promotes **the calling account only**, requires that secret, and
+succeeds exactly once (it records `system/adminBootstrap`). It stays disabled
+while the secret is unset, so there is no unauthenticated way to mint an admin.
+Only an admin (custom claim `admin: true`, or `role: 'admin'`) can create more
+invite codes or grant roles. Sign out and back in after bootstrapping so the ID
+token picks up the new claim.
+
+-----
+
 ## ✨ Core Features
 
 ### Catalog Management

@@ -17,7 +17,7 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const isLoading = ref(false)
 const showForgotPassword = ref(false)
-const appName = import.meta.env.VITE_ORGANIZATION_NAME || 'Music Distro'
+const appName = import.meta.env.VITE_ORGANIZATION_NAME || 'Plause Music'
 
 const handleLogin = async () => {
   errorMessage.value = ''
@@ -143,7 +143,7 @@ const handleForgotPassword = async () => {
         <div class="card-body">
           <div class="auth-header">
             <div class="auth-logo">
-              <font-awesome-icon icon="truck" />
+              <img src="/plausemusic/images/favicon.png" alt="Plause Music" style="width: 40px; height: 40px; object-fit: contain;" />
             </div>
             <h1 class="auth-title">Welcome Back</h1>
             <p class="auth-subtitle">Sign in to your {{ appName }} account</p>

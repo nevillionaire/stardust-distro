@@ -8,7 +8,8 @@ import { getGenreByCode } from '../dictionaries/genres'
 
 const router = useRouter()
 const route = useRoute()
-const { user } = useAuth()
+const { user, userProfile } = useAuth()
+const isAdmin = computed(() => userProfile.value?.role === 'admin')
 const { 
   createRelease, 
   updateRelease, 
@@ -213,10 +214,11 @@ const validateBasicInfo = () => {
     }
   }
   
-  // UPC/EAN barcode validation for DDEX compliance
-  if (!basic.barcode || basic.barcode.trim() === '') {
-    errors.push('UPC/EAN barcode is required for DDEX delivery')
-  } else {
+  // UPC/EAN barcode validation for DDEX compliance (admin only)
+  if (isAdmin.value) {
+    if (!basic.barcode || basic.barcode.trim() === '') {
+      errors.push('UPC/EAN barcode is required for DDEX delivery')
+    } else {
     const barcode = basic.barcode.trim()
     
     // Remove any spaces or hyphens
@@ -236,6 +238,7 @@ const validateBasicInfo = () => {
     }
     else if (cleanBarcode.length === 13 && !validateEANChecksum(cleanBarcode)) {
       errors.push('Invalid EAN-13 barcode - checksum validation failed')
+    }
     }
   }
   
@@ -1028,7 +1031,7 @@ const formatDuration = (seconds) => {
                 />
               </div>
               
-              <div class="form-group">
+              <div v-if="isAdmin" class="form-group">
                 <label class="form-label required">Barcode (UPC/EAN)</label>
                 <input 
                   v-model="releaseData.basic.barcode" 
@@ -1311,7 +1314,7 @@ const formatDuration = (seconds) => {
                   <span class="summary-label">Type:</span>
                   <span class="summary-value">{{ releaseData.basic.type }}</span>
                 </div>
-                <div class="summary-item">
+                <div v-if="isAdmin" class="summary-item">
                   <span class="summary-label">Barcode:</span>
                   <span class="summary-value">{{ releaseData.basic.barcode || 'Not set' }}</span>
                 </div>
@@ -1342,7 +1345,7 @@ const formatDuration = (seconds) => {
               </div>
             </div>
             
-            <div class="ern-section">
+            <div v-if="isAdmin" class="ern-section">
               <h3>ERN Configuration</h3>
               <div class="form-grid">
                 <div class="form-group">

@@ -17,17 +17,26 @@ service cloud.firestore {
         request.auth.uid == userId;
     }
     
-    // Users can only access their own profile
+    // Users can only access their own profile. Role, plan and tenant
+    // membership are server-managed: without these checks an account could
+    // promote itself to admin by writing to its own document.
     match /users/{userId} {
-      allow read, update: if isOwner(userId);
+      allow read: if isOwner(userId);
       allow create: if isAuthenticated() && 
-        request.auth.uid == userId;
+        request.auth.uid == userId &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.role == 'manager';
+      allow update: if isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['role', 'plan', 'tenantId', 'tenants', 'uid', 'email', 'admin']);
       allow delete: if false; // Soft delete only
     }
 
-    // Invite codes - public read for validation during signup, admin write
+    // Invite codes are secrets: they are the only gate in front of account
+    // creation. Signup validates a code through the validateInviteCode Cloud
+    // Function, so the documents stay unreadable from a browser.
     match /inviteCodes/{codeId} {
-      allow read: if true; // Anyone can validate codes during signup
+      allow read: if isAdmin();
       allow create, update, delete: if isAdmin(); // Only admins can manage codes
     }
 
@@ -68,7 +77,10 @@ service cloud.firestore {
         (resource.data.createdBy == request.auth.uid || 
          resource.data.tenantId == request.auth.uid ||
          resource.data.userId == request.auth.uid);
-      allow list: if isAuthenticated();
+      // Listing is restricted to the caller's own releases. The client query
+      // filters on createdBy, so this constraint is provable by Firestore.
+      allow list: if isAuthenticated() && 
+        resource.data.createdBy == request.auth.uid;
       allow create: if isAuthenticated() && 
         (request.resource.data.createdBy == request.auth.uid ||
          request.resource.data.userId == request.auth.uid);
@@ -85,9 +97,10 @@ service cloud.firestore {
       // For read operations on specific documents
       allow read: if isAuthenticated() && 
         resource.data.tenantId == request.auth.uid;
-      // For list/query operations - allow authenticated users to query
-      // The app will filter by tenantId in the query itself
-      allow list: if isAuthenticated();
+      // Listing is restricted to the caller's own tenant. The client query
+      // filters on tenantId, so this constraint is provable by Firestore.
+      allow list: if isAuthenticated() && 
+        resource.data.tenantId == request.auth.uid;
       allow create: if isAuthenticated() && 
         request.resource.data.tenantId == request.auth.uid;
       allow update: if isAuthenticated() && 

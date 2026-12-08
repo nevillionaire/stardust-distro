@@ -288,7 +288,7 @@ onMounted(() => {
                     <font-awesome-icon icon="check-circle" class="check-icon" />
                     <span>Create your account</span>
                   </div>
-                  <div class="checklist-item">
+                  <div v-if="userProfile?.role === 'admin'" class="checklist-item">
                     <font-awesome-icon icon="circle" class="check-icon" />
                     <span>Configure delivery targets</span>
                   </div>

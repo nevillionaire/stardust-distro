@@ -2,87 +2,93 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     // Helper functions
-    function isAuthenticated() {
-      return request.auth != null;
+    // Accounts granted the admin custom claim by the one-time bootstrap.
+    function isAdmin() {
+      return request.auth != null &&
+        request.auth.token.admin == true;
     }
-    
+
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return request.auth != null &&
+        request.auth.uid == userId;
     }
-    
+
     function isValidAudioFile() {
       return request.resource.contentType.matches('audio/.*') &&
              request.resource.size < 500 * 1024 * 1024; // 500MB limit
     }
-    
+
     function isValidImageFile() {
       return request.resource.contentType.matches('image/.*') &&
              request.resource.size < 10 * 1024 * 1024; // 10MB limit
     }
-    
+
     function isValidERNFile() {
       return request.resource.contentType == 'text/xml' &&
              request.resource.size < 5 * 1024 * 1024; // 5MB limit
     }
-    
-    // Test paths - simplified for testing
+
+    // Delivery protocol self-test. Written through the Admin SDK by Cloud
+    // Functions (which bypasses these rules) and used by the admin-only
+    // diagnostics page, so it no longer needs to accept every signed-in user.
     match /test/{allPaths=**} {
-      allow read, write: if isAuthenticated();
+      allow read, write: if isAdmin();
     }
-    
+
     // Import paths - user-scoped for catalog migration
     match /imports/{userId}/{allPaths=**} {
       allow read: if isOwner(userId);
-      allow write: if isOwner(userId) && 
+      allow write: if isOwner(userId) &&
         (isValidAudioFile() || isValidImageFile());
       allow delete: if isOwner(userId);
     }
-    
-    // Batch paths for migration workflow - more permissive
-    match /batches/{batchId}/{allPaths=**} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && 
+
+    // Batch uploads for catalog migration - owner-scoped by the uid in the path
+    match /batches/{userId}/{batchId}/{allPaths=**} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) &&
         (request.resource.size < 500 * 1024 * 1024); // Just check size limit
-      allow delete: if isAuthenticated();
+      allow delete: if isOwner(userId);
     }
-    
+
     // User-scoped paths only
     match /users/{userId}/{allPaths=**} {
       allow read: if isOwner(userId);
-      allow write: if isOwner(userId) && 
+      allow write: if isOwner(userId) &&
         (isValidAudioFile() || isValidImageFile() || isValidERNFile());
       allow delete: if isOwner(userId);
     }
-    
-    // Release assets - tenant-scoped
+
+    // Release masters and artwork. These are the actual audio files: readable
+    // only by the uid in the path, never by other signed-in accounts.
     match /releases/{userId}/{releaseId}/{allPaths=**} {
-      allow read: if isAuthenticated();
-      allow write: if isOwner(userId) && 
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) &&
         (isValidAudioFile() || isValidImageFile());
       allow delete: if isOwner(userId);
     }
-    
-    // Delivery packages - read-only after creation
+
+    // Delivery packages are produced by Cloud Functions with the Admin SDK,
+    // which bypasses these rules. No browser writes them and they are not
+    // uid-scoped in the path, so no non-admin client may read or write them.
     match /deliveries/{deliveryId}/{allPaths=**} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated();
-      allow update: if false; // Immutable
-      allow delete: if false; // Keep for audit
+      allow read: if isAdmin();
+      allow write: if false; // Server-side only
     }
-    
+
     // Temporary uploads - auto-cleanup after 24h
     match /temp/{userId}/{allPaths=**} {
       allow read: if isOwner(userId);
       allow write: if isOwner(userId);
       allow delete: if isOwner(userId);
     }
-    
+
     // Public assets (if needed)
     match /public/{allPaths=**} {
       allow read: if true;
       allow write: if false; // Admin SDK only
     }
-    
+
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;

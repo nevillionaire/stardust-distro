@@ -1,6 +1,6 @@
 // functions/delivery/handlers.js
 const { onCall, HttpsError } = require('firebase-functions/v2/https')
-const { requireAuth } = require('../middleware/auth')
+const { requireAuth, requireRole } = require('../middleware/auth')
 const { validateWith, validateFileUpload } = require('../middleware/validation')
 const { checkRateLimit } = require('../middleware/auth')
 
@@ -23,6 +23,7 @@ const deliverFTP = onCall({
   cors: true
 }, async (request) => {
   requireAuth(request);
+  await requireRole(request, ['admin', 'manager']);
   validateWith('deliverFTP')(request);
   await checkRateLimit(request.auth.uid, 20, 60000);
   
@@ -52,6 +53,7 @@ const deliverSFTP = onCall({
   cors: true
 }, async (request) => {
   requireAuth(request);
+  await requireRole(request, ['admin', 'manager']);
   validateWith('deliverSFTP')(request);
   await checkRateLimit(request.auth.uid, 20, 60000);
   
@@ -81,6 +83,7 @@ const deliverS3 = onCall({
   cors: true
 }, async (request) => {
   requireAuth(request);
+  await requireRole(request, ['admin', 'manager']);
   validateWith('deliverS3')(request);
   await checkRateLimit(request.auth.uid, 20, 60000);
   
@@ -110,6 +113,7 @@ const deliverAPI = onCall({
   cors: true
 }, async (request) => {
   requireAuth(request);
+  await requireRole(request, ['admin', 'manager']);
   validateWith('deliverAPI')(request);
   await checkRateLimit(request.auth.uid, 20, 60000);
   
@@ -138,6 +142,7 @@ const deliverAzure = onCall({
   cors: true
 }, async (request) => {
   requireAuth(request);
+  await requireRole(request, ['admin', 'manager']);
   validateWith('deliverAzure')(request);
   await checkRateLimit(request.auth.uid, 20, 60000);
   

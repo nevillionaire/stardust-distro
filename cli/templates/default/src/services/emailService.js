@@ -90,7 +90,7 @@ class EmailService {
 
     return this.sendEmail({
       to: user.email,
-      subject: 'Welcome to {{organizationName}} on Stardust Distro! 🚀',
+      subject: 'Welcome to {{organizationName}} on Plause Music! 🚀',
       html: this.templates.welcome.html,
       text: this.templates.welcome.text,
       data
@@ -173,7 +173,7 @@ class EmailService {
       
       return this.sendEmail({
         to: user.email,
-        subject: '📊 Your Weekly Stardust Distro Summary',
+        subject: '📊 Your Weekly Plause Music Summary',
         html: this.templates.weeklyStats.html,
         text: this.templates.weeklyStats.text,
         data
@@ -260,7 +260,7 @@ class EmailService {
     
     return this.sendEmail({
       to: userEmail,
-      subject: '🧪 Test Email from Stardust Distro',
+      subject: '🧪 Test Email from Plause Music',
       html: `
         <div style="font-family: -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
           <h2>Test Email Successful! ✅</h2>
@@ -273,7 +273,7 @@ class EmailService {
             <li>✅ Get delivery notifications</li>
             <li>✅ Receive weekly summaries (if enabled)</li>
           </ul>
-          <p>Best regards,<br>The Stardust Distro Team</p>
+          <p>Best regards,<br>The Plause Music Team</p>
         </div>
       `,
       text: 'Test Email Successful! Your email system is working correctly. Test ID: {{testId}}, Timestamp: {{timestamp}}',
@@ -308,12 +308,12 @@ class EmailService {
   <div class="container">
     <div class="header">
       <div class="logo">🚀</div>
-      <h1>Welcome to Stardust Distro!</h1>
+      <h1>Welcome to Plause Music!</h1>
     </div>
     <div class="content">
       <p>Hi {{displayName}},</p>
       
-      <p>Welcome to <strong>{{organizationName}}</strong> on Stardust Distro! You're all set to start distributing your music to the world's top digital platforms.</p>
+      <p>Welcome to <strong>{{organizationName}}</strong> on Plause Music! You're all set to start distributing your music to the world's top digital platforms.</p>
       
       <h2>🎵 Get Started</h2>
       <div class="feature">📀 <strong>Create releases</strong> - Upload tracks, artwork, and metadata</div>
@@ -327,21 +327,21 @@ class EmailService {
       
       <p>Need help? Check out our documentation or reach out anytime.</p>
       
-      <p>Best regards,<br>The Stardust Distro Team</p>
+      <p>Best regards,<br>The Plause Music Team</p>
     </div>
     <div class="footer">
-      <p>© {{year}} Stardust Distro. All rights reserved.</p>
-      <p>You're receiving this because you signed up for Stardust Distro.</p>
+      <p>© {{year}} Plause Music. All rights reserved.</p>
+      <p>You're receiving this because you signed up for Plause Music.</p>
     </div>
   </div>
 </body>
 </html>`,
       text: `
-Welcome to Stardust Distro!
+Welcome to Plause Music!
 
 Hi {{displayName}},
 
-Welcome to {{organizationName}} on Stardust Distro! You're all set to start distributing your music.
+Welcome to {{organizationName}} on Plause Music! You're all set to start distributing your music.
 
 Get Started:
 - Create releases with tracks and artwork
@@ -352,7 +352,7 @@ Get Started:
 Open Dashboard: {{dashboardUrl}}
 
 Best regards,
-The Stardust Distro Team
+The Plause Music Team
 `
     },
     delivery: {
@@ -397,10 +397,10 @@ The Stardust Distro Team
         <a href="{{deliveryUrl}}" class="button">View Details</a>
       </center>
       
-      <p>Best regards,<br>The Stardust Distro Team</p>
+      <p>Best regards,<br>The Plause Music Team</p>
     </div>
     <div class="footer">
-      <p>© 2025 Stardust Distro</p>
+      <p>© 2025 Plause Music</p>
     </div>
   </div>
 </body>
@@ -417,7 +417,7 @@ Message Type: {{messageType}} ({{messageSubType}})
 View details: {{deliveryUrl}}
 
 Best regards,
-The Stardust Distro Team
+The Plause Music Team
 `
     },
     weeklyStats: {
@@ -468,10 +468,10 @@ The Stardust Distro Team
         <a href="{{dashboardUrl}}" class="button">View Analytics</a>
       </center>
       <p>Keep up the great work!</p>
-      <p>Best regards,<br>The Stardust Distro Team</p>
+      <p>Best regards,<br>The Plause Music Team</p>
     </div>
     <div class="footer">
-      <p>© 2025 Stardust Distro. All rights reserved.</p>
+      <p>© 2025 Plause Music. All rights reserved.</p>
     </div>
   </div>
 </body>
@@ -490,7 +490,7 @@ View full analytics: {{dashboardUrl}}
 Keep up the great work!
 
 Best regards,
-The Stardust Distro Team`
+The Plause Music Team`
     }
   }
 }

@@ -16,8 +16,10 @@ const router = useRouter()
 const route = useRoute()
 const { isAuthenticated, userProfile, logout } = useAuth()
 
+const isAdmin = computed(() => userProfile.value?.role === 'admin')
+
 // App name
-const appName = computed(() => import.meta.env.VITE_ORGANIZATION_NAME || 'Music Distro')
+const appName = computed(() => import.meta.env.VITE_ORGANIZATION_NAME || 'Plause Music')
 
 // Mobile menu state
 const mobileMenuOpen = ref(false)
@@ -27,14 +29,19 @@ const navigationItems = computed(() => {
     return []
   }
   
-  return [
+  const items = [
     { name: 'Dashboard', path: '/dashboard', icon: 'chart-bar' },
     { name: 'Catalog', path: '/catalog', icon: 'music' },
     { name: 'Deliveries', path: '/deliveries', icon: 'truck' },
-    { name: 'Migration', path: '/batches', icon: 'plus' },
-    { name: 'Testing', path: '/testing', icon: 'chart-line' },
     { name: 'Settings', path: '/settings', icon: 'cog' }
   ]
+
+  if (isAdmin.value) {
+    items.splice(3, 0, { name: 'Migration', path: '/batches', icon: 'plus' })
+    items.splice(4, 0, { name: 'Testing', path: '/testing', icon: 'chart-line' })
+  }
+
+  return items
 })
 
 const userInitials = computed(() => {
@@ -80,7 +87,7 @@ const isActiveRoute = (path) => {
         <!-- Logo -->
         <router-link to="/" class="navbar-brand">
           <div class="logo">
-            <font-awesome-icon icon="truck" />
+            <img src="/plausemusic/images/favicon.png" alt="Plause Music" style="width: 24px; height: 24px; object-fit: contain;" />
           </div>
           <span class="brand-text">{{ appName }}</span>
         </router-link>

@@ -8,7 +8,7 @@ const { S3Client } = require('@aws-sdk/client-s3')
 const { ListObjectsV2Command } = require('@aws-sdk/client-s3')
 const { BlobServiceClient } = require('@azure/storage-blob')
 
-const { requireAuth } = require('../middleware/auth')
+const { requireAuth, requireRole } = require('../middleware/auth')
 const { validateWith, sanitizeInputs } = require('../middleware/validation')
 const { checkRateLimit } = require('../middleware/auth')
 
@@ -22,6 +22,7 @@ const testDeliveryConnection = onCall({
   consumeAppCheckToken: false
 }, async (request) => {
   requireAuth(request);
+  await requireRole(request, ['admin', 'manager']);
   validateWith('testDeliveryConnection')(request);
   await checkRateLimit(request.auth.uid, 30, 60000); // 30 tests per minute
   

@@ -1,7 +1,9 @@
 <script setup>
-import { ref, computed, onMounted, provide } from 'vue'
-import { RouterView } from 'vue-router'
+import { ref, onMounted, provide } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import NavBar from './components/NavBar.vue'
+
+const route = useRoute()
 
 // Theme management
 const theme = ref(localStorage.getItem('theme') || 'light')
@@ -26,9 +28,9 @@ provide('theme', {
 
 <template>
   <div id="app">
-    <NavBar @toggle-theme="toggleTheme" :current-theme="theme" />
-    
-    <main class="main-content">
+    <NavBar v-if="route.path !== '/'" @toggle-theme="toggleTheme" :current-theme="theme" />
+
+    <main class="main-content" :style="route.path === '/' ? 'padding-top: 0' : ''">
       <RouterView v-slot="{ Component }">
         <transition name="fade" mode="out-in">
           <component :is="Component" />

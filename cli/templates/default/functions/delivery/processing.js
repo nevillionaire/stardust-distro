@@ -226,7 +226,14 @@ async function processDelivery(deliveryId, delivery) {
     })
 
     // Record in delivery history for successful completion - FIX: Clean undefined values
-    if (delivery.status !== 'test') {
+    // tenantId is required: firestore.rules only lets a tenant list its own
+    // history, and cleanForFirestore drops undefined values, so a delivery
+    // without a tenant would otherwise write a permanently unreadable record.
+    const historyTenantId = delivery.tenantId || delivery.createdBy
+    if (delivery.status !== 'test' && !historyTenantId) {
+      console.error(`Cannot record deliveryHistory for delivery ${deliveryId}: the delivery document has no tenantId or createdBy`)
+    }
+    if (delivery.status !== 'test' && historyTenantId) {
       const historyRecord = cleanForFirestore({
         releaseId: delivery.releaseId,
         targetId: delivery.targetId,
@@ -236,7 +243,7 @@ async function processDelivery(deliveryId, delivery) {
         ernVersion: delivery.ernVersion || '4.3',
         messageId: delivery.ernMessageId,
         deliveryId: deliveryId,
-        tenantId: delivery.tenantId,
+        tenantId: historyTenantId,
         status: 'completed',
         deliveredAt: admin.firestore.Timestamp.now(),
         createdAt: admin.firestore.Timestamp.now(),

@@ -8,6 +8,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https')
 const db = admin.firestore()
 
 const { cleanForFirestore } = require('../utils/validation')
+const { requireAuth, safeEqual } = require('../middleware/auth')
 
 /**
  * Calculate MD5 hash of a buffer
@@ -140,41 +141,74 @@ function calculateStringSimilarity(str1, str2) {
 }
 
 /**
- * Setup admin role for initial user
+ * One-time admin bootstrap.
+ *
+ * Security rules for this endpoint:
+ *  - the caller must be signed in, and can only promote their OWN account, so
+ *    it can never be used to make an arbitrary email an admin;
+ *  - it requires the server-only ADMIN_SETUP_TOKEN secret (set with
+ *    `firebase functions:secrets:set ADMIN_SETUP_TOKEN`), compared in constant
+ *    time, and stays disabled while that secret is unset;
+ *  - it succeeds exactly once. The `system/adminBootstrap` marker is written in
+ *    a transaction before the claim is granted, so a second call fails even if
+ *    an attacker learns the token later.
  */
 const setupAdmin = onCall({
   cors: true
 }, async (request) => {
-  // This should only be called during initial setup
-  const { email } = request.data;
-  
-  try {
-    const user = await admin.auth().getUserByEmail(email);
-    
-    // Set custom claims
-    await admin.auth().setCustomUserClaims(user.uid, { 
-      admin: true, 
-      role: 'admin' 
-    });
-    
-    // Update user document
-    await admin.firestore()
-      .collection('users')
-      .doc(user.uid)
-      .set({
-        email: user.email,
-        displayName: user.displayName,
-        role: 'admin',
-        updatedAt: admin.firestore.Timestamp.now()
-      }, { merge: true });
-    
-    return { 
-      success: true, 
-      message: 'Admin role set successfully'
-    };
-  } catch (error) {
-    throw new HttpsError('internal', error.message);
+  const auth = requireAuth(request);
+  const expected = process.env.ADMIN_SETUP_TOKEN;
+
+  if (!expected || expected.length < 24) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Admin setup is disabled. Set the ADMIN_SETUP_TOKEN secret first.'
+    );
   }
+
+  const provided = typeof request.data?.token === 'string' ? request.data.token : '';
+
+  if (!safeEqual(provided, expected)) {
+    throw new HttpsError('permission-denied', 'Invalid setup token');
+  }
+
+  const bootstrapRef = db.collection('system').doc('adminBootstrap');
+
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(bootstrapRef);
+
+    if (snapshot.exists) {
+      throw new HttpsError('already-exists', 'Admin setup has already been completed.');
+    }
+
+    transaction.create(bootstrapRef, {
+      uid: auth.uid,
+      email: auth.token.email || null,
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  });
+
+  try {
+    await admin.auth().setCustomUserClaims(auth.uid, {
+      admin: true,
+      role: 'admin'
+    });
+
+    await db.collection('users').doc(auth.uid).set({
+      role: 'admin',
+      updatedAt: admin.firestore.Timestamp.now()
+    }, { merge: true });
+  } catch (error) {
+    // Release the one-time marker so a failed bootstrap can be retried.
+    await bootstrapRef.delete().catch(() => {});
+    throw new HttpsError('internal', `Could not grant the admin role: ${error.message}`);
+  }
+
+  return {
+    success: true,
+    uid: auth.uid,
+    message: 'Admin role granted to the calling account. Sign in again to refresh the token.'
+  };
 });
 
 /**

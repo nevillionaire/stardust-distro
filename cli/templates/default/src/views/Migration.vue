@@ -336,7 +336,7 @@ const handleCoverUpload = async (event) => {
   try {
     // Upload to Firebase Storage
     const fileName = `${selectedRelease.value.upc}_cover.${file.name.split('.').pop()}`
-    const storagePath = `batches/${batchId.value}/${selectedRelease.value.upc}/${fileName}`
+    const storagePath = `batches/${user.value.uid}/${batchId.value}/${selectedRelease.value.upc}/${fileName}`
     const fileRef = storageRef(storage, storagePath)
     
     await uploadBytes(fileRef, file)
@@ -389,7 +389,7 @@ const handleTrackAudioUpload = async (event, trackIndex) => {
   try {
     const track = selectedRelease.value.tracks[trackIndex]
     const fileName = `${selectedRelease.value.upc}_${String(trackIndex + 1).padStart(2, '0')}.${file.name.split('.').pop()}`
-    const storagePath = `batches/${batchId.value}/${selectedRelease.value.upc}/audio/${fileName}`
+    const storagePath = `batches/${user.value.uid}/${batchId.value}/${selectedRelease.value.upc}/audio/${fileName}`
     const fileRef = storageRef(storage, storagePath)
     
     // Upload with progress tracking
@@ -515,7 +515,7 @@ const handleBulkAssetUpload = async (event) => {
         
         // Upload new image to temp location first with explicit content type
         const tempFileName = `temp_${Date.now()}_${file.name}`
-        const tempPath = `batches/${batchId.value}/temp/${tempFileName}`
+        const tempPath = `batches/${user.value.uid}/${batchId.value}/temp/${tempFileName}`
         const tempRef = storageRef(storage, tempPath)
         
         // Explicitly set content type for proper validation
@@ -577,7 +577,7 @@ const handleBulkAssetUpload = async (event) => {
         const timestamp = Date.now()
         const fileExtension = file.name.split('.').pop()
         const fileName = `${upc}_cover_${timestamp}.${fileExtension}`
-        const storagePath = `batches/${batchId.value}/${upc}/${fileName}`
+        const storagePath = `batches/${user.value.uid}/${batchId.value}/${upc}/${fileName}`
         const fileRef = storageRef(storage, storagePath)
         
         await uploadBytes(fileRef, file, {
@@ -697,7 +697,7 @@ const handleBulkAssetUpload = async (event) => {
         
         // Upload the audio file
         const fileName = file.name
-        const storagePath = `batches/${batchId.value}/${upc}/audio/${fileName}`
+        const storagePath = `batches/${user.value.uid}/${batchId.value}/${upc}/audio/${fileName}`
         const fileRef = storageRef(storage, storagePath)
         
         uploadProgress.value[fileName] = 0
@@ -958,7 +958,7 @@ const downloadApiArtworkForUPC = async (upc, coverUrl) => {
     
     // Upload to Firebase Storage
     const fileName = `${upc}_cover.jpg`
-    const storagePath = `batches/${batchId.value}/${upc}/${fileName}`
+    const storagePath = `batches/${user.value.uid}/${batchId.value}/${upc}/${fileName}`
     const fileRef = storageRef(storage, storagePath)
     
     await uploadBytes(fileRef, blob, {
@@ -1034,7 +1034,7 @@ const downloadApiArtwork = async (release) => {
     const blob = new Blob([byteArray], { type: result.data.contentType || 'image/jpeg' })
     
     const fileName = `${release.upc}_cover.jpg`
-    const storagePath = `batches/${batchId.value}/${release.upc}/${fileName}`
+    const storagePath = `batches/${user.value.uid}/${batchId.value}/${release.upc}/${fileName}`
     const fileRef = storageRef(storage, storagePath)
     
     await uploadBytes(fileRef, blob, {

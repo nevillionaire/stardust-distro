@@ -62,9 +62,9 @@
 [data-theme="light"],
 :root {
   /* Primary colors */
-  --color-primary: #1a73e8;
-  --color-primary-hover: #1557b0;
-  --color-primary-light: #e8f0fe;
+  --color-primary: #dc2626;
+  --color-primary-hover: #b91c1c;
+  --color-primary-light: #fee2e2;
   
   /* Secondary colors */
   --color-secondary: #34a853;
@@ -99,9 +99,9 @@
 /* Dark theme */
 [data-theme="dark"] {
   /* Primary colors */
-  --color-primary: #4285f4;
-  --color-primary-hover: #5a95f5;
-  --color-primary-light: #1c3654;
+  --color-primary: #ef4444;
+  --color-primary-hover: #f87171;
+  --color-primary-light: #450a0a;
   
   /* Secondary colors */
   --color-secondary: #41c464;

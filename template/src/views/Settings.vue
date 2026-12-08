@@ -13,6 +13,7 @@ const { user, userProfile, logout } = useAuth()
 
 // State
 const activeTab = ref('general')
+const isAdmin = computed(() => userProfile.value?.role === 'admin')
 const isSaving = ref(false)
 const successMessage = ref('')
 const errorMessage = ref('')
@@ -76,8 +77,10 @@ onMounted(async () => {
     }
   }
   
-  // Load delivery targets
-  loadDeliveryTargets()
+  // Load delivery targets (admin only)
+  if (isAdmin.value) {
+    loadDeliveryTargets()
+  }
 })
 
 // Methods
@@ -321,6 +324,7 @@ const signOut = async () => {
           General
         </button>
         <button 
+          v-if="isAdmin"
           @click="activeTab = 'delivery'" 
           class="tab-button"
           :class="{ active: activeTab === 'delivery' }"
@@ -426,7 +430,7 @@ const signOut = async () => {
         </div>
 
         <!-- Delivery Targets Tab -->
-        <div v-if="activeTab === 'delivery'" class="card">
+        <div v-if="isAdmin && activeTab === 'delivery'" class="card">
           <div class="card-header">
             <h2 class="section-title">Delivery Targets</h2>
             <div class="header-actions">

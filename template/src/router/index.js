@@ -68,7 +68,7 @@ const router = createRouter({
       path: '/testing',
       name: 'testing',
       component: () => import('../views/Testing.vue'),
-      meta: { requiresAuth: true }
+      meta: { requiresAuth: true, requiresRole: 'admin' }
     },
     {
       path: '/genre-maps',
@@ -80,13 +80,13 @@ const router = createRouter({
       path: '/migration',
       name: 'migration',
       component: () => import('../views/Migration.vue'),
-      meta: { requiresAuth: true }
+      meta: { requiresAuth: true, requiresRole: 'admin' }
     },
     {
       path: '/batches',
       name: 'batches',
       component: () => import('../views/Batch.vue'),
-      meta: { requiresAuth: true }
+      meta: { requiresAuth: true, requiresRole: 'admin' }
     },
     {
       path: '/artists',
@@ -138,17 +138,31 @@ router.beforeEach(async (to, from, next) => {
   }
   
   // Get fresh auth state after loading
-  const { isAuthenticated: isAuth } = useAuth()
-  
+  const { isAuthenticated: isAuth, userProfile } = useAuth()
+
   if (to.meta.requiresAuth && !isAuth.value) {
     // Redirect to login if trying to access protected route
     next('/login')
-  } else if (to.meta.requiresGuest && isAuth.value) {
+    return
+  }
+
+  // UI-level role gate. The authoritative check is enforced by the Firestore
+  // security rules and by requireRole() inside the Cloud Functions.
+  if (to.meta.requiresRole) {
+    const role = userProfile.value?.role
+    if (role !== to.meta.requiresRole) {
+      next('/dashboard')
+      return
+    }
+  }
+
+  if (to.meta.requiresGuest && isAuth.value) {
     // Redirect to dashboard if trying to access guest-only route (login/signup)
     next('/dashboard')
-  } else {
-    next()
+    return
   }
+
+  next()
 })
 
 export default router

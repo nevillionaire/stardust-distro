@@ -1,5 +1,5 @@
 // src/services/deliveryHistory.js
-import { db } from '../firebase'
+import { db, auth } from '../firebase'
 import { 
   collection, 
   addDoc, 
@@ -7,6 +7,7 @@ import {
   query, 
   where, 
   orderBy,
+  limit,
   Timestamp
 } from 'firebase/firestore'
 
@@ -16,10 +17,23 @@ export class DeliveryHistoryService {
   }
 
   /**
+   * History reads are tenant-scoped. Every query must constrain tenantId so the
+   * Firestore rules can prove the caller owns the documents being listed.
+   */
+  resolveTenantId(tenantId) {
+    const resolved = tenantId || auth.currentUser?.uid
+    if (!resolved) {
+      throw new Error('deliveryHistory queries require a signed-in tenant')
+    }
+    return resolved
+  }
+
+  /**
    * Record a delivery in history
    */
   async recordDelivery(deliveryData) {
     try {
+      const tenantId = this.resolveTenantId(deliveryData.tenantId)
       const historyRecord = {
         releaseId: deliveryData.releaseId,
         targetId: deliveryData.targetId,
@@ -29,7 +43,7 @@ export class DeliveryHistoryService {
         ernVersion: deliveryData.ernVersion,
         messageId: deliveryData.ernMessageId,
         deliveryId: deliveryData.deliveryId,
-        tenantId: deliveryData.tenantId,
+        tenantId: tenantId,
         status: deliveryData.status,
         idempotencyKey: deliveryData.idempotencyKey, // Add this
         deliveredAt: deliveryData.completedAt || Timestamp.now(),
@@ -40,6 +54,7 @@ export class DeliveryHistoryService {
       if (deliveryData.idempotencyKey) {
         const existingQuery = query(
           collection(db, this.collection),
+          where('tenantId', '==', tenantId),
           where('idempotencyKey', '==', deliveryData.idempotencyKey),
           limit(1)
         )
@@ -64,10 +79,11 @@ export class DeliveryHistoryService {
   /**
    * Check if a release has been delivered to a target before
    */
-  async hasBeenDelivered(releaseId, targetId) {
+  async hasBeenDelivered(releaseId, targetId, tenantId = null) {
     try {
       const q = query(
         collection(db, this.collection),
+        where('tenantId', '==', this.resolveTenantId(tenantId)),
         where('releaseId', '==', releaseId),
         where('targetId', '==', targetId),
         where('status', '==', 'completed'),
@@ -86,10 +102,11 @@ export class DeliveryHistoryService {
   /**
    * Get last successful delivery for a release/target combination
    */
-  async getLastDelivery(releaseId, targetId) {
+  async getLastDelivery(releaseId, targetId, tenantId = null) {
     try {
       const q = query(
         collection(db, this.collection),
+        where('tenantId', '==', this.resolveTenantId(tenantId)),
         where('releaseId', '==', releaseId),
         where('targetId', '==', targetId),
         where('status', '==', 'completed'),
@@ -111,10 +128,11 @@ export class DeliveryHistoryService {
   /**
    * Get delivery history for a release
    */
-  async getReleaseHistory(releaseId) {
+  async getReleaseHistory(releaseId, tenantId = null) {
     try {
       const q = query(
         collection(db, this.collection),
+        where('tenantId', '==', this.resolveTenantId(tenantId)),
         where('releaseId', '==', releaseId),
         orderBy('deliveredAt', 'desc')
       )
@@ -134,7 +152,7 @@ export class DeliveryHistoryService {
   /**
    * Determine appropriate message type based on history
    */
-  async determineMessageType(releaseId, targetId, isUpdate = false, isTakedown = false) {
+  async determineMessageType(releaseId, targetId, tenantId = null, isUpdate = false, isTakedown = false) {
     try {
       // Check for explicit takedown
       if (isTakedown) {
@@ -146,7 +164,7 @@ export class DeliveryHistoryService {
       }
 
       // Check delivery history
-      const hasBeenDelivered = await this.hasBeenDelivered(releaseId, targetId)
+      const hasBeenDelivered = await this.hasBeenDelivered(releaseId, targetId, tenantId)
       
       if (!hasBeenDelivered) {
         return {

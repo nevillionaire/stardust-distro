@@ -263,6 +263,7 @@ const checkDeliveryHistory = async () => {
       // Query delivery history
       const q = query(
         collection(db, 'deliveryHistory'),
+        where('tenantId', '==', user.value.uid),
         where('releaseId', '==', deliveryData.value.releaseId),
         where('targetId', '==', targetId),
         where('status', '==', 'completed'),

@@ -412,6 +412,59 @@ exports.getDeliveryAnalytics = onCall({
 })
 
 // ============================================================================
+// CALLABLE FUNCTION: Validate invite code
+// ============================================================================
+
+/**
+ * Invite codes gate account creation, so they must never be readable from a
+ * browser. Signup calls this instead of reading the document, and the response
+ * only says whether the code is usable.
+ */
+exports.validateInviteCode = onCall({
+  timeoutSeconds: 30,
+  memory: '256MB',
+  cors: true
+}, async (request) => {
+  const raw = request.data?.code;
+  const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+
+  if (!/^[A-Z0-9_-]{4,64}$/.test(code)) {
+    return { valid: false };
+  }
+
+  // Unauthenticated by design, so throttle per caller IP instead of per uid.
+  const ip = request.rawRequest?.ip || 'unknown';
+  await checkRateLimit(`invite:${ip}`, 20, 60000);
+
+  const snapshot = await db.collection('inviteCodes').doc(code).get();
+
+  if (!snapshot.exists) {
+    return { valid: false };
+  }
+
+  const inviteCode = snapshot.data() || {};
+
+  if (inviteCode.disabled === true) {
+    return { valid: false };
+  }
+
+  if (typeof inviteCode.expiresAt?.toMillis === 'function' &&
+      inviteCode.expiresAt.toMillis() <= Date.now()) {
+    return { valid: false };
+  }
+
+  if (typeof inviteCode.maxUses === 'number' &&
+      (inviteCode.useCount || 0) >= inviteCode.maxUses) {
+    return { valid: false };
+  }
+
+  return {
+    valid: true,
+    organizationName: inviteCode.organizationName || null
+  };
+})
+
+// ============================================================================
 // EXPORTS
 // ============================================================================
 

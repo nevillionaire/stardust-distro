@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { auth, db } from '../firebase'
+import { auth, db, functions } from '../firebase'
 import { 
   createUserWithEmailAndPassword, 
   signInWithPopup, 
@@ -11,9 +11,9 @@ import {
 import { 
   doc, 
   setDoc, 
-  serverTimestamp, 
-  getDoc
+  serverTimestamp
 } from 'firebase/firestore'
+import { httpsCallable } from 'firebase/functions'
 
 const router = useRouter()
 
@@ -30,22 +30,22 @@ const errorMessage = ref('')
 const isLoading = ref(false)
 const isValidatingCode = ref(false)
 const codeValidated = ref(false)
-const appName = import.meta.env.VITE_ORGANIZATION_NAME || 'Music Distro'
+const appName = import.meta.env.VITE_ORGANIZATION_NAME || 'Plause Music'
 
-// Validate invite code (simplified)
+// Invite codes are secrets, so they are validated on the server. The callable
+// returns only whether the code is usable, never the code document itself.
 const validateInviteCode = async (code) => {
   if (!code) {
     throw new Error('Invite code is required')
   }
 
-  // Check if invite code exists
-  const codeRef = doc(db, 'inviteCodes', code.toUpperCase())
-  const codeDoc = await getDoc(codeRef)
-  
-  if (!codeDoc.exists()) {
+  const checkCode = httpsCallable(functions, 'validateInviteCode')
+  const { data } = await checkCode({ code: code.trim().toUpperCase() })
+
+  if (!data?.valid) {
     throw new Error('Invalid invite code')
   }
-  
+
   return true
 }
 
@@ -60,11 +60,14 @@ const createUserProfile = async (user, additionalData = {}) => {
       organizationName: formData.value.organizationName || user.displayName,
       photoURL: user.photoURL || null,
       inviteCode: formData.value.inviteCode.toUpperCase(),
-      role: 'admin', // First user is admin
       plan: 'free',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-      ...additionalData
+      ...additionalData,
+      // Invited staff start as managers: they can work the catalog and the
+      // delivery queue, but never admin-only actions. A signup can never
+      // choose its own role, and only an admin can grant admin.
+      role: 'manager'
     })
   } catch (error) {
     console.error('Error creating user profile:', error)
@@ -233,7 +236,7 @@ const handleGoogleSignup = async () => {
         <div class="card-body">
           <div class="auth-header">
             <div class="auth-logo">
-              <font-awesome-icon icon="truck" />
+              <img src="/plausemusic/images/favicon.png" alt="Plause Music" style="width: 40px; height: 40px; object-fit: contain;" />
             </div>
             <h1 class="auth-title">Get Started</h1>
             <p class="auth-subtitle">Create your {{ appName }} account</p>

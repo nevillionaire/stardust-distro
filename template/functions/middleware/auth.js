@@ -14,7 +14,24 @@ function requireAuth(context) {
 }
 
 /**
- * Middleware to verify user role
+ * Constant-time string comparison, used for server-side setup secrets.
+ */
+function safeEqual(left, right) {
+  const a = Buffer.from(String(left ?? ''));
+  const b = Buffer.from(String(right ?? ''));
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index += 1) {
+    difference |= (a[index] || 0) ^ (b[index] || 0);
+  }
+  return difference === 0;
+}
+
+/**
+ * Middleware to verify user role.
+ *
+ * A role is taken from the user document, from the ID token's `role` claim,
+ * or from the `admin` custom claim set by the bootstrap function.
  */
 async function requireRole(context, allowedRoles) {
   const auth = requireAuth(context);
@@ -30,8 +47,14 @@ async function requireRole(context, allowedRoles) {
   }
   
   const userData = userDoc.data();
+  const granted = [userData.role, auth.token?.role]
+    .filter((role) => typeof role === 'string');
   
-  if (!allowedRoles.includes(userData.role)) {
+  if (auth.token?.admin === true) {
+    granted.push('admin');
+  }
+  
+  if (!granted.some((role) => allowedRoles.includes(role))) {
     throw new HttpsError(
       'permission-denied',
       `Requires one of these roles: ${allowedRoles.join(', ')}`
@@ -39,6 +62,13 @@ async function requireRole(context, allowedRoles) {
   }
   
   return { auth, user: userData };
+}
+
+/**
+ * Middleware to require the distributor admin role.
+ */
+async function requireAdmin(context) {
+  return requireRole(context, ['admin']);
 }
 
 /**
@@ -107,6 +137,8 @@ async function checkRateLimit(userId, limit = 60, windowMs = 60000) {
 module.exports = {
   requireAuth,
   requireRole,
+  requireAdmin,
   requireTenantAccess,
-  checkRateLimit
+  checkRateLimit,
+  safeEqual
 };
