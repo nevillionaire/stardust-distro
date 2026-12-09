@@ -1,10 +1,10 @@
 <script setup>
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
-import { db, functions, storage, auth } from '../firebase'
+import { db, functions, auth } from '../firebase'
 import { collection, getDocs, query, limit, doc, getDoc, setDoc, addDoc, orderBy, where } from 'firebase/firestore'
 import { httpsCallable } from 'firebase/functions'
-import { ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage'
+import { ref as storageRef, uploadString, getDownloadURL } from '../services/storage'
 
 // Test Status Component (inline definition for script setup)
 const TestStatus = {
@@ -779,7 +779,7 @@ const runSystemTests = async () => {
           
         case 'sys-3': // Storage
           // Test by creating and deleting a test file
-          const testFileRef = storageRef(storage, `test/${Date.now()}.txt`)
+          const testFileRef = storageRef(`test/${Date.now()}.txt`)
           await uploadString(testFileRef, 'test content')
           const url = await getDownloadURL(testFileRef)
           if (!url) throw new Error('Storage upload failed')
@@ -1643,7 +1643,7 @@ const runPerformanceTests = async () => {
           // Simulate file upload timing
           const uploadStart = Date.now()
           const testContent = 'x'.repeat(1024 * 1024) // 1MB
-          const testRef = storageRef(storage, `test/perf_${Date.now()}.txt`)
+          const testRef = storageRef(`test/perf_${Date.now()}.txt`)
           await uploadString(testRef, testContent)
           value = Date.now() - uploadStart
           target = 5000

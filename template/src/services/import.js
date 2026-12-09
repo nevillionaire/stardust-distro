@@ -1,5 +1,5 @@
 // src/services/import.js
-import { db, storage } from '../firebase'
+import { db } from '../firebase'
 import { 
   collection, 
   doc, 
@@ -15,7 +15,7 @@ import {
   ref, 
   uploadBytesResumable, 
   getDownloadURL 
-} from 'firebase/storage'
+} from './storage'
 
 export class ImportService {
   constructor() {
@@ -235,7 +235,7 @@ export class ImportService {
    */
   uploadFile(file, path, onProgress) {
     return new Promise((resolve, reject) => {
-      const storageRef = ref(storage, path)
+      const storageRef = ref(path)
       const uploadTask = uploadBytesResumable(storageRef, file)
       
       uploadTask.on('state_changed',

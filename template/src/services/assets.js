@@ -1,12 +1,12 @@
 // src/services/assets.js
-import { storage } from '../firebase'
+
 import { 
   ref, 
   uploadBytesResumable, 
   getDownloadURL, 
   deleteObject,
   getMetadata
-} from 'firebase/storage'
+} from './storage'
 import fingerprintService from './fingerprints'
 import metadataService from './assetMetadata'
 import { 
@@ -47,7 +47,7 @@ export class AssetService {
       validateFileSize(file, maxSizeMB)
       
       return new Promise((resolve, reject) => {
-        const storageRef = ref(storage, path)
+        const storageRef = ref(path)
         const uploadTask = uploadBytesResumable(storageRef, file)
 
         uploadTask.on('state_changed',
@@ -152,7 +152,7 @@ export class AssetService {
             if (!proceed) {
               // Delete the uploaded file
               try {
-                const storageRef = ref(storage, path)
+                const storageRef = ref(path)
                 await deleteObject(storageRef)
               } catch (error) {
                 console.error('Error deleting file:', error)
@@ -179,7 +179,7 @@ export class AssetService {
         if (useExisting && result.duplicateInfo.fingerprint.url) {
           // Delete the newly uploaded file
           try {
-            const storageRef = ref(storage, path)
+            const storageRef = ref(path)
             await deleteObject(storageRef)
           } catch (error) {
             console.error('Error deleting duplicate:', error)
@@ -254,7 +254,7 @@ export class AssetService {
             if (!proceed) {
               // Delete the uploaded file
               try {
-                const storageRef = ref(storage, path)
+                const storageRef = ref(path)
                 await deleteObject(storageRef)
               } catch (error) {
                 console.error('Error deleting file:', error)
@@ -278,7 +278,7 @@ export class AssetService {
         if (!proceed) {
           // Delete the uploaded file
           try {
-            const storageRef = ref(storage, path)
+            const storageRef = ref(path)
             await deleteObject(storageRef)
           } catch (error) {
             console.error('Error deleting file:', error)
@@ -308,7 +308,7 @@ export class AssetService {
               if (!proceed) {
                 // Delete the uploaded file
                 try {
-                  const storageRef = ref(storage, path)
+                  const storageRef = ref(path)
                   await deleteObject(storageRef)
                 } catch (error) {
                   console.error('Error deleting file:', error)
@@ -444,7 +444,7 @@ export class AssetService {
             // Clean up uploaded files
             for (const upload of uploads) {
               try {
-                const storageRef = ref(storage, upload.path)
+                const storageRef = ref(upload.path)
                 await deleteObject(storageRef)
               } catch (error) {
                 console.error('Error cleaning up:', error)
@@ -482,7 +482,7 @@ export class AssetService {
         throw new Error('Invalid path')
       }
       
-      const storageRef = ref(storage, path)
+      const storageRef = ref(path)
       await deleteObject(storageRef)
       return true
     } catch (error) {
@@ -595,7 +595,7 @@ export class AssetService {
       
       // First upload to a temp location to get URL
       const tempPath = `temp/${Date.now()}_${sanitizeFileName(file.name)}`
-      const tempRef = ref(storage, tempPath)
+      const tempRef = ref(tempPath)
       
       // Upload without progress tracking
       const snapshot = await uploadBytesResumable(tempRef, file)

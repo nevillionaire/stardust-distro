@@ -17,6 +17,18 @@ export default defineConfig(({ mode }) => {
     }
   }
   
+  // Local cPanel storage server (node server/index.js)
+  if (mode === 'development') {
+    proxyConfig['/api/storage'] = {
+      target: 'http://127.0.0.1:8787',
+      changeOrigin: true
+    }
+    proxyConfig['/files'] = {
+      target: 'http://127.0.0.1:8787',
+      changeOrigin: true
+    }
+  }
+
   // Add ZAP proxy for development and test modes
   if (mode === 'development' || mode === 'test') {
     proxyConfig['/zap-api'] = {
@@ -116,7 +128,6 @@ export default defineConfig(({ mode }) => {
         'firebase/app',
         'firebase/auth',
         'firebase/firestore',
-        'firebase/storage',
         'firebase/functions',
         'dompurify',
         'zod'

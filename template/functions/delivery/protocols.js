@@ -10,10 +10,38 @@ const fsp = fs.promises
 const path = require('path')
 const os = require('os')
 const { Buffer } = require('buffer')
-const admin = require('firebase-admin')
 
-const storage = admin.storage()
+// Release files live on the cPanel storage server, not in Firebase Storage.
 const { cleanForFirestore } = require('../utils/validation')
+
+function storageServerUrl() {
+  const url = process.env.STORAGE_SERVER_URL
+  if (!url) throw new Error('STORAGE_SERVER_URL is not set. Point it at the cPanel storage server.')
+  return url.replace(/\/$/, '')
+}
+
+/**
+ * Small stand-in for a Firebase Storage file, so the delivery code below can
+ * keep calling file.save(buffer, options) while the bytes go to cPanel.
+ */
+function cpanelFile(filePath) {
+  return {
+    save: (buffer, options = {}) =>
+      axios.post(
+        `${storageServerUrl()}/api/storage/server-upload?path=${encodeURIComponent(filePath)}`,
+        buffer,
+        {
+          headers: {
+            'Content-Type': options.metadata?.contentType || 'application/octet-stream',
+            'X-Storage-Secret': process.env.STORAGE_SERVER_SECRET || ''
+          },
+          timeout: 60000,
+          maxBodyLength: Infinity,
+          maxContentLength: Infinity
+        }
+      )
+  }
+}
 const { 
   calculateMD5, 
   addDeliveryLog, 
@@ -798,7 +826,7 @@ async function deliverViaStorage(target, deliveryPackage, deliveryId) {
       message: 'Preparing Firebase Storage delivery with DDEX naming'
     })
     
-    const bucket = storage.bucket()
+    const bucketName = 'cpanel'
     const uploadedFiles = []
     
     // Determine the storage path
@@ -816,7 +844,7 @@ async function deliverViaStorage(target, deliveryPackage, deliveryId) {
       message: `Uploading to path: ${basePath}`,
       details: {
         distributorId,
-        bucket: bucket.name,
+        bucket: bucketName,
         upc: deliveryPackage.upc,
         messageSubType: deliveryPackage.metadata.messageSubType || 'Initial'
       }
@@ -850,7 +878,7 @@ async function deliverViaStorage(target, deliveryPackage, deliveryId) {
         }
         
         if (fileBuffer && filePath) {
-          const storageFile = bucket.file(filePath)
+          const storageFile = cpanelFile(filePath)
           
           // Build metadata object with only defined values
           const metadata = cleanForFirestore({
@@ -956,7 +984,7 @@ async function deliverViaStorage(target, deliveryPackage, deliveryId) {
     return {
       success: true,
       protocol: 'Storage',
-      bucket: bucket.name,
+      bucket: bucketName,
       basePath: basePath,
       files: uploadedFiles,
       messageId: deliveryPackage.metadata.messageId,

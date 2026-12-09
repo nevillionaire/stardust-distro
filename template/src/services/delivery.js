@@ -1,5 +1,5 @@
 // src/services/delivery.js
-import { db, storage } from '../firebase'
+import { db } from '../firebase'
 import { 
   doc, 
   updateDoc, 
@@ -16,7 +16,6 @@ import {
   limit,
   onSnapshot
 } from 'firebase/firestore'
-import { ref as storageRef, getBlob, getDownloadURL } from 'firebase/storage'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import receiptService from './receipts'
 

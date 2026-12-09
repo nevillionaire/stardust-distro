@@ -1,6 +1,5 @@
 // functions/utils/testing.js
 const { onCall, HttpsError, onRequest } = require('firebase-functions/v2/https')
-const admin = require('firebase-admin')
 const axios = require('axios')
 const ftp = require('basic-ftp')
 const { Client: SSHClient } = require('ssh2')
@@ -37,12 +36,14 @@ const testDeliveryConnection = onCall({
 
   try {
     switch (protocol) {
-      case 'storage':
+      case 'storage': {
         // Test Firebase Storage connection
-        const bucket = admin.storage().bucket()
-        await bucket.file('test/connection.txt').save('test')
-        await bucket.file('test/connection.txt').delete()
+        const storageUrl = process.env.STORAGE_SERVER_URL
+        if (!storageUrl) throw new HttpsError('failed-precondition', 'STORAGE_SERVER_URL is not set.')
+        const health = await axios.get(`${storageUrl.replace(/\/$/, '')}/api/storage/health`, { timeout: 10000 })
+        if (!health.data?.ok) throw new HttpsError('unavailable', 'Storage server is not healthy.')
         return { success: true, message: 'Storage connection successful' }
+      }
 
       case 'FTP':
         // Test FTP connection with passive mode and timeout
