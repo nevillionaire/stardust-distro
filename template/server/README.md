@@ -31,6 +31,8 @@ Set these in the cPanel Node.js application panel.
 | `APP_ORIGIN` | Recommended | Comma-separated browser origins allowed to call the API, e.g. `https://app.example.com`. |
 | `PUBLIC_ORIGIN` | Recommended | Public HTTPS origin of this server, used in file links, e.g. `https://files.example.com`. |
 | `MAX_UPLOAD_MB` | Optional | Largest accepted file. Defaults to 500. |
+| `USER_QUOTA_MB` | Optional | Disk space for each account. Defaults to 10240 (10 GB). |
+| `UPLOAD_RATE_PER_MINUTE` | Optional | Uploads allowed for each account per minute. Defaults to 30. |
 | `PORT` / `HOST` | Optional | cPanel/Passenger supplies `PORT`. `HOST` defaults to `127.0.0.1`. |
 
 Build-time variable for the browser:
@@ -77,6 +79,12 @@ development mode.
 
 ## Limits
 
+- Each account has a disk quota (`USER_QUOTA_MB`) and an upload rate
+  (`UPLOAD_RATE_PER_MINUTE`). Disk use is counted from the uid in the file
+  path and rebuilt when the server starts.
+- The server checks the first bytes of every upload against its extension.
+  Audio, images, XML, text, JSON, PDF and ZIP are accepted; other types get
+  `415`.
 - One server, one disk. Back up `FILES_PATH` and `STORAGE_SECRET` together,
   because the secret is needed to keep old links valid.
 - The host's Apache/Passenger request limit can be lower than `MAX_UPLOAD_MB`.

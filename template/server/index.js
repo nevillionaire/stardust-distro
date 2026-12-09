@@ -8,11 +8,15 @@
 
 import { createServer } from 'node:http'
 import {
+  closeSync,
   createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
+  openSync,
+  readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   statSync,
   unlinkSync,
@@ -35,6 +39,8 @@ const projectId =
 const port = Number(process.env.PORT || 8787)
 const host = process.env.HOST || '127.0.0.1'
 const maxUpload = Number(process.env.MAX_UPLOAD_MB || 500) * 1024 * 1024
+const userQuota = Number(process.env.USER_QUOTA_MB || 10240) * 1024 * 1024
+const uploadsPerMinute = Number(process.env.UPLOAD_RATE_PER_MINUTE || 30)
 const allowedOrigins = (process.env.APP_ORIGIN || '')
   .split(',')
   .map((value) => value.trim().replace(/\/$/, ''))
@@ -43,6 +49,8 @@ const allowedOrigins = (process.env.APP_ORIGIN || '')
 mkdirSync(filesRoot, { recursive: true })
 
 const secret = loadSecret()
+const usage = measureUsage()
+const uploadCounts = new Map()
 
 function loadSecret() {
   if (process.env.STORAGE_SECRET) return process.env.STORAGE_SECRET
@@ -51,6 +59,53 @@ function loadSecret() {
   const value = randomBytes(32).toString('base64url')
   writeFileSync(filename, value, { mode: 0o600 })
   return value
+}
+
+/**
+ * Disk use for each account, counted from the uid inside the file path.
+ * Rebuilt on start, then kept in memory, so a restart always corrects it.
+ */
+function measureUsage() {
+  const result = Object.create(null)
+  const folders = ['releases', 'batches', 'imports', 'temp', 'test']
+  for (const folder of folders) {
+    const root = join(filesRoot, folder)
+    if (!existsSync(root)) continue
+    for (const account of readdirSync(root, { withFileTypes: true })) {
+      if (!account.isDirectory()) continue
+      const accountRoot = join(root, account.name)
+      result[account.name] = (result[account.name] || 0) + folderSize(accountRoot)
+    }
+  }
+  return result
+}
+
+function folderSize(dir) {
+  let total = 0
+  const stack = [dir]
+  while (stack.length) {
+    const current = stack.pop()
+    let entries
+    try {
+      entries = readdirSync(current, { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      const full = join(current, entry.name)
+      if (entry.isDirectory()) {
+        stack.push(full)
+        continue
+      }
+      if (!entry.isFile()) continue
+      try {
+        total += statSync(full).size
+      } catch {
+        // The file may have been removed while reading.
+      }
+    }
+  }
+  return total
 }
 
 const CONTENT_TYPES = {
@@ -75,6 +130,24 @@ const CONTENT_TYPES = {
   '.ogg': 'audio/ogg',
 }
 
+// Extensions the app can produce. The first bytes must also match.
+const ALLOWED_TYPES = {
+  '.wav': 'wav',
+  '.wave': 'wav',
+  '.flac': 'flac',
+  '.mp3': 'mp3',
+  '.jpg': 'jpeg',
+  '.jpeg': 'jpeg',
+  '.png': 'png',
+  '.gif': 'gif',
+  '.webp': 'webp',
+  '.pdf': 'pdf',
+  '.zip': 'zip',
+  '.xml': 'text',
+  '.txt': 'text',
+  '.json': 'text',
+}
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message)
@@ -84,6 +157,48 @@ class HttpError extends Error {
 
 function contentTypeFor(key) {
   return CONTENT_TYPES[extname(key).toLowerCase()] || 'application/octet-stream'
+}
+
+function checkFileType(key, head) {
+  const kind = ALLOWED_TYPES[extname(key).toLowerCase()]
+  if (!kind) throw new HttpError(415, 'This file type is not allowed.')
+
+  const ascii = (start, end) => head.subarray(start, end).toString('latin1')
+  const reject = () => {
+    throw new HttpError(415, 'The file content does not match its extension.')
+  }
+
+  switch (kind) {
+    case 'wav':
+      if (ascii(0, 4) !== 'RIFF' || ascii(8, 12) !== 'WAVE') reject()
+      break
+    case 'flac':
+      if (ascii(0, 4) !== 'fLaC') reject()
+      break
+    case 'mp3':
+      if (!(ascii(0, 3) === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0))) reject()
+      break
+    case 'jpeg':
+      if (!(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) reject()
+      break
+    case 'png':
+      if (!head.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) reject()
+      break
+    case 'gif':
+      if (!['GIF87a', 'GIF89a'].includes(ascii(0, 6))) reject()
+      break
+    case 'webp':
+      if (ascii(0, 4) !== 'RIFF' || ascii(8, 12) !== 'WEBP') reject()
+      break
+    case 'pdf':
+      if (ascii(0, 4) !== '%PDF') reject()
+      break
+    case 'zip':
+      if (head[0] !== 0x50 || head[1] !== 0x4b) reject()
+      break
+    default:
+      break
+  }
 }
 
 function safePath(raw) {
@@ -131,7 +246,19 @@ function fileUrl(req, key) {
 
 function ownsPath(key, uid) {
   if (!uid) return false
-  return key.includes(`/${uid}/`) || key.startsWith('temp/') || key.startsWith('test/')
+  return key.includes(`/${uid}/`) || key.startsWith('temp/')
+}
+
+function checkUploadRate(uid) {
+  const now = Date.now()
+  const entry = uploadCounts.get(uid)
+  if (!entry || now >= entry.resetAt) {
+    uploadCounts.set(uid, { count: 1, resetAt: now + 60000 })
+    return
+  }
+  if (entry.count >= uploadsPerMinute)
+    throw new HttpError(429, `Too many uploads. The limit is ${uploadsPerMinute} per minute.`)
+  entry.count += 1
 }
 
 function json(res, status, body) {
@@ -229,42 +356,63 @@ function requireServerSecret(req) {
 
 // --- Handlers ----------------------------------------------------------------
 
-function receiveBody(req, full, limit) {
+function receiveBody(req, key, full, limit, limitMessage) {
   return new Promise((resolvePromise, reject) => {
     mkdirSync(dirname(full), { recursive: true })
     const temporary = `${full}.${randomBytes(4).toString('hex')}.part`
     const output = createWriteStream(temporary)
     let size = 0
-    let failed = false
+    let overLimit = false
+    let settled = false
 
-    const fail = (error) => {
-      if (failed) return
-      failed = true
-      output.destroy()
+    const settle = (error, value) => {
+      if (settled) return
+      settled = true
+      if (error) reject(error)
+      else resolvePromise(value)
+    }
+
+    // Remove the temporary file once the stream closes, after a rename or a stop.
+    output.on('close', () => {
       try {
         unlinkSync(temporary)
       } catch {
-        // The temporary file may not exist yet.
+        // The file was renamed or never created.
       }
-      reject(error)
-    }
+    })
 
     req.on('data', (chunk) => {
       size += chunk.length
-      if (size > limit) {
-        fail(new HttpError(413, `File is larger than ${Math.round(limit / 1024 / 1024)} MB.`))
-        req.destroy()
-      }
+      if (size > limit) overLimit = true
     })
-    req.on('error', fail)
-    output.on('error', fail)
+
+    req.on('error', (error) => settle(error))
+    output.on('error', (error) => settle(error))
     output.on('finish', () => {
-      if (failed) return
+      // Answer after the body ends. A proxy can fail if the server replies
+      // while the client is still sending. The temporary file is removed on close.
+      if (overLimit) {
+        settle(
+          new HttpError(
+            413,
+            limitMessage || `File is larger than ${Math.round(limit / 1024 / 1024)} MB.`,
+          ),
+        )
+        return
+      }
       try {
+        const head = Buffer.alloc(16)
+        const handle = openSync(temporary, 'r')
+        try {
+          readSync(handle, head, 0, 16, 0)
+        } finally {
+          closeSync(handle)
+        }
+        checkFileType(key, head)
         renameSync(temporary, full)
-        resolvePromise(size)
+        settle(null, size)
       } catch (error) {
-        fail(error)
+        settle(error)
       }
     })
     req.pipe(output)
@@ -273,14 +421,31 @@ function receiveBody(req, full, limit) {
 
 async function handleUpload(req, res, url, serverUpload = false) {
   const { key, full } = safePath(url.searchParams.get('path'))
+  let uid = null
+
   if (serverUpload) {
     requireServerSecret(req)
   } else {
     const user = await requireUser(req)
-    if (!ownsPath(key, user.sub)) throw new HttpError(403, 'You can only write your own files.')
+    uid = user.sub
+    if (!ownsPath(key, uid)) throw new HttpError(403, 'You can only write your own files.')
+    checkUploadRate(uid)
   }
 
-  const size = await receiveBody(req, full, maxUpload)
+  let limit = maxUpload
+  let limitMessage
+  if (uid) {
+    const remaining = userQuota - (usage[uid] || 0)
+    if (remaining <= 0) throw new HttpError(413, 'Your storage quota is full.')
+    if (remaining < limit) {
+      limit = remaining
+      limitMessage = 'This upload is larger than your remaining storage quota.'
+    }
+  }
+
+  const size = await receiveBody(req, key, full, limit, limitMessage)
+  if (uid) usage[uid] = (usage[uid] || 0) + size
+
   json(res, 200, {
     path: key,
     url: fileUrl(req, key),
@@ -316,7 +481,11 @@ async function handleDelete(req, res, url) {
   const { key, full } = safePath(url.searchParams.get('path'))
   const user = await requireUser(req)
   if (!ownsPath(key, user.sub)) throw new HttpError(403, 'You can only delete your own files.')
-  if (existsSync(full)) unlinkSync(full)
+  if (existsSync(full)) {
+    const size = statSync(full).size
+    unlinkSync(full)
+    usage[user.sub] = Math.max(0, (usage[user.sub] || 0) - size)
+  }
   res.writeHead(204)
   res.end()
 }

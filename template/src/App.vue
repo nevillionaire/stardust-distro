@@ -8,15 +8,28 @@ const route = useRoute()
 // Theme management
 const theme = ref(localStorage.getItem('theme') || 'light')
 
+// Red logo on the light theme, white logo on the dark theme.
+const FAVICONS = {
+  light: '/plausemusic/images/favicon-red.png',
+  dark: '/plausemusic/images/favicon.png'
+}
+
+const applyFavicon = (value) => {
+  const link = document.querySelector('link[rel="icon"]')
+  if (link) link.href = FAVICONS[value] || FAVICONS.light
+}
+
 const toggleTheme = () => {
   theme.value = theme.value === 'light' ? 'dark' : 'light'
   localStorage.setItem('theme', theme.value)
   document.documentElement.setAttribute('data-theme', theme.value)
+  applyFavicon(theme.value)
 }
 
 onMounted(() => {
   // Set initial theme
   document.documentElement.setAttribute('data-theme', theme.value)
+  applyFavicon(theme.value)
 })
 
 // Provide theme controls to child components
